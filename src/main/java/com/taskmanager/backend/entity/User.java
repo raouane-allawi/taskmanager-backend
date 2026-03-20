@@ -27,11 +27,14 @@ public class User {
     private Role role = Role.USER;
 
     @ManyToMany(mappedBy = "members")
+    @Builder.Default
     private List<Project> projects = new ArrayList<>();
 
     @OneToMany(mappedBy = "assignedTo", cascade = CascadeType.ALL)
+    @Builder.Default
     private List<Task> assignedTasks = new ArrayList<>();
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    @Builder.Default
     private List<Notification> notifications = new ArrayList<>();
 }

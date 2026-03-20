@@ -38,5 +38,6 @@ public class Task {
     private User assignedTo;
 
     @OneToMany(mappedBy = "task", cascade = CascadeType.ALL)
+    @Builder.Default
     private List<Comment> comments = new ArrayList<>();
 }
