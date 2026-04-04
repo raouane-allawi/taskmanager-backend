@@ -62,8 +62,17 @@ public class TaskService {
 
     public TaskResponse updateTask(Long id, TaskRequest request) {
         Task task = findById(id);
-        TaskStatus oldStatus = task.getStatus();
+        User currentUser = userService.getCurrentUser();
 
+        boolean isAssignee = task.getAssignedTo() != null &&
+                task.getAssignedTo().getId().equals(currentUser.getId());
+        boolean isProjectOwner = task.getProject().getOwner().getId().equals(currentUser.getId());
+
+        if (!isAssignee && !isProjectOwner) {
+            throw new RuntimeException("Not authorized to modify this task");
+        }
+
+        TaskStatus oldStatus = task.getStatus();
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
         task.setPriority(request.getPriority());
@@ -78,7 +87,7 @@ public class TaskService {
             }
         }
 
-        if (request.getAssignedToId() != null) {
+        if (isProjectOwner && request.getAssignedToId() != null) {
             User assignee = userRepository.findById(request.getAssignedToId())
                     .orElseThrow(() -> new RuntimeException("User not found"));
             task.setAssignedTo(assignee);
@@ -91,15 +100,37 @@ public class TaskService {
 
     public TaskResponse updateStatus(Long id, TaskStatus status) {
         Task task = findById(id);
+        User currentUser = userService.getCurrentUser();
+
+        boolean isAssignee = task.getAssignedTo() != null &&
+                task.getAssignedTo().getId().equals(currentUser.getId());
+        boolean isProjectOwner = task.getProject().getOwner().getId().equals(currentUser.getId());
+
+        if (!isAssignee && !isProjectOwner) {
+            throw new RuntimeException("Not authorized to change this task status");
+        }
+
         task.setStatus(status);
-        if (task.getAssignedTo() != null) {
+
+        if (task.getAssignedTo() != null &&
+                !task.getAssignedTo().getId().equals(currentUser.getId())) {
             notificationService.notify(task.getAssignedTo(),
                     "Task '" + task.getTitle() + "' status changed to: " + status);
         }
+
         return toResponse(taskRepository.save(task));
     }
 
     public void deleteTask(Long id) {
+        Task task = findById(id);
+        User currentUser = userService.getCurrentUser();
+
+        boolean isProjectOwner = task.getProject().getOwner().getId().equals(currentUser.getId());
+
+        if (!isProjectOwner) {
+            throw new RuntimeException("Only the project owner can delete tasks");
+        }
+
         taskRepository.deleteById(id);
     }
 
@@ -109,6 +140,13 @@ public class TaskService {
     }
 
     public TaskResponse toResponse(Task task) {
+        User currentUser = userService.getCurrentUser();
+
+        boolean isAssignee = task.getAssignedTo() != null &&
+                task.getAssignedTo().getId().equals(currentUser.getId());
+        boolean isProjectOwner = task.getProject().getOwner() != null &&
+                task.getProject().getOwner().getId().equals(currentUser.getId());
+
         return TaskResponse.builder()
                 .id(task.getId())
                 .title(task.getTitle())
@@ -120,6 +158,8 @@ public class TaskService {
                         ? userService.toResponse(task.getAssignedTo()) : null)
                 .projectId(task.getProject().getId())
                 .projectName(task.getProject().getName())
+                .canModify(isAssignee || isProjectOwner)
+                .canDelete(isProjectOwner)
                 .build();
     }
 }

@@ -16,4 +16,7 @@ public class TaskResponse {
     private UserResponse assignedTo;
     private Long projectId;
     private String projectName;
+    private Long createdByProjectOwnerId;
+    private boolean canModify;
+    private boolean canDelete;
 }
